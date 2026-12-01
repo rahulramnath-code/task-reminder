@@ -17,7 +17,7 @@ Standard to-do lists make it easy to add tasks and forget about them. **Task Rem
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/rahulramnath-code/task-reminder.git](https://github.com/rahulramnath-code/task-reminder.git)
+   git clone https://github.com/rahulramnath-code/task-reminder.git
    cd task-reminder
    ```
 
