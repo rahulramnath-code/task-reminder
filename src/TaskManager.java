@@ -10,6 +10,22 @@ public class TaskManager {
     private int nextId = 1;
 
     /**
+     * Replaces in-memory tasks with loaded tasks and updates the next available ID.
+     */
+    public void loadTasks(List<Task> initialTasks) {
+        tasks.clear();
+        tasks.addAll(initialTasks);
+        int maxId = 0;
+        for (Task task : tasks) {
+            try {
+                maxId = Math.max(maxId, Integer.parseInt(task.getId()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        nextId = maxId + 1;
+    }
+
+    /**
      * Creates and adds a new incomplete task with an auto-incremented ID.
      */
     public Task addTask(String title) {
