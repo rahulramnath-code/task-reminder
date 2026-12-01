@@ -1,9 +1,12 @@
 import java.io.IOException;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Command-line entrypoint for the Task Reminder MVP application.
+ * Command-line entrypoint for the Task Reminder application with active nudge timers.
  */
 public class Main {
     private static final String DATA_FILE = "tasks.txt";
@@ -18,8 +21,26 @@ public class Main {
             System.out.println("Warning: Could not load saved tasks (" + e.getMessage() + ")");
         }
 
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "nudge-scheduler");
+            t.setDaemon(true);
+            return t;
+        });
+
+        scheduler.scheduleAtFixedRate(() -> {
+            List<String> alerts = manager.collectDueAlerts();
+            if (!alerts.isEmpty()) {
+                System.out.println();
+                for (String alert : alerts) {
+                    System.out.println(alert);
+                }
+                saveQuietly(storage, manager);
+                System.out.print("> ");
+            }
+        }, 15, 15, TimeUnit.SECONDS);
+
         Scanner scanner = new Scanner(System.in);
-        System.out.println("=== Task Reminder MVP ===");
+        System.out.println("=== Task Reminder (Active Nudge Edition) ===");
         printHelp();
 
         while (true) {
@@ -56,6 +77,34 @@ public class Main {
                         }
                     }
                     break;
+                case "start":
+                    if (argument.isEmpty()) {
+                        System.out.println("Usage: start <task id>");
+                    } else if (manager.startTask(argument)) {
+                        saveQuietly(storage, manager);
+                        System.out.println("Started task " + argument + ". Active nudges paused; 60m completion check-in scheduled.");
+                    } else {
+                        System.out.println("Unable to start task (not found or already completed): " + argument);
+                    }
+                    break;
+                case "nudge":
+                    String[] nudgeArgs = argument.split("\\s+");
+                    if (nudgeArgs.length != 2) {
+                        System.out.println("Usage: nudge <task id> <minutes>");
+                    } else {
+                        try {
+                            int mins = Integer.parseInt(nudgeArgs[1]);
+                            if (manager.updateNudgeInterval(nudgeArgs[0], mins)) {
+                                saveQuietly(storage, manager);
+                                System.out.println("Updated nudge interval for task " + nudgeArgs[0] + " to " + mins + " minute(s).");
+                            } else {
+                                System.out.println("Invalid task ID or interval.");
+                            }
+                        } catch (NumberFormatException e) {
+                            System.out.println("Minutes must be a positive integer.");
+                        }
+                    }
+                    break;
                 case "done":
                     if (argument.isEmpty()) {
                         System.out.println("Usage: done <task id>");
@@ -81,6 +130,7 @@ public class Main {
                     break;
                 case "exit":
                 case "quit":
+                    scheduler.shutdownNow();
                     System.out.println("Goodbye!");
                     return;
                 default:
@@ -98,6 +148,6 @@ public class Main {
     }
 
     private static void printHelp() {
-        System.out.println("Commands: add <title> | list | done <id> | delete <id> | help | exit");
+        System.out.println("Commands: add <title> | list | start <id> | nudge <id> <mins> | done <id> | delete <id> | help | exit");
     }
 }
